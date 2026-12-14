@@ -1,105 +1,66 @@
+
 pipeline {
+
     agent any
-    tools{
-        jdk 'jdk17'
-        maven 'maven3'
-    }
-    environment{
-        SCANNER_HOME= tool 'sonar-scanner'
+
+    tools {
+        jdk 'JDK21'
+        maven 'mvn'
     }
 
     stages {
-        stage('git-checkout') {
+
+        // 1. Download Java project from GitHub
+        stage('Git Checkout') {
             steps {
-                git 'https://github.com/jaiswaladi246/secretsanta-generator.git'
+                checkout scm
             }
         }
 
-        stage('Code-Compile') {
+        // 2. Compile Java application
+        stage('Code Build') {
             steps {
-               sh "mvn clean compile"
-            }
-        }
-        
-        stage('Unit Tests') {
-            steps {
-               sh "mvn test"
-            }
-        }
-        
-		stage('OWASP Dependency Check') {
-            steps {
-               dependencyCheck additionalArguments: ' --scan ./ ', odcInstallation: 'DC'
-                    dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
+                bat 'mvn clean compile'
             }
         }
 
-
-        stage('Sonar Analysis') {
+        // 3. Run Java unit tests
+        stage('Run Tests') {
             steps {
-               withSonarQubeEnv('sonar'){
-                   sh ''' $SCANNER_HOME/bin/sonar-scanner -Dsonar.projectName=Santa \
-                   -Dsonar.java.binaries=. \
-                   -Dsonar.projectKey=Santa '''
-               }
+                bat 'mvn test'
             }
         }
 
-		 
-        stage('Code-Build') {
+        // 4. SonarQube code analysis
+        stage('SonarQube Analysis') {
             steps {
-               sh "mvn clean package"
+                withSonarQubeEnv('sonarqube') {
+
+                    bat '''
+                    mvn sonar:sonar ^
+                    -Dsonar.projectKey=java-project ^
+                    -Dsonar.projectName=JavaProject
+                    '''
+
+                }
             }
         }
 
-         stage('Docker Build') {
-            steps {
-               script{
-                   withDockerRegistry(credentialsId: 'docker-cred') {
-                    sh "docker build -t  santa123 . "
-                 }
-               }
-            }
+    }
+
+    post {
+
+        success {
+            echo 'Java Build and SonarQube Analysis Completed Successfully!'
         }
 
-        stage('Docker Push') {
-            steps {
-               script{
-                   withDockerRegistry(credentialsId: 'docker-cred') {
-                    sh "docker tag santa123 adijaiswal/santa123:latest"
-                    sh "docker push adijaiswal/santa123:latest"
-                 }
-               }
-            }
+        failure {
+            echo 'Pipeline Failed! Check Console Output.'
         }
-        
-        	 
-        stage('Docker Image Scan') {
-            steps {
-               sh "trivy image adijaiswal/santa123:latest "
-            }
-        }}
-        
-         post {
-            always {
-                emailext (
-                    subject: "Pipeline Status: ${BUILD_NUMBER}",
-                    body: '''<html>
-                                <body>
-                                    <p>Build Status: ${BUILD_STATUS}</p>
-                                    <p>Build Number: ${BUILD_NUMBER}</p>
-                                    <p>Check the <a href="${BUILD_URL}">console output</a>.</p>
-                                </body>
-                            </html>''',
-                    to: 'jaiswaladi246@gmail.com',
-                    from: 'jenkins@example.com',
-                    replyTo: 'jenkins@example.com',
-                    mimeType: 'text/html'
-                )
-            }
-        }
-		
-		
 
-    
+        always {
+            echo 'Jenkins Pipeline Execution Completed.'
+        }
+
+    }
 }
