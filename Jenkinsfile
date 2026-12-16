@@ -30,7 +30,7 @@ pipeline {
 
         success {
             emailext(
-                to: 'pournaminambiar2004@gmail.com',
+                to: 'pournamikk778@gmail.com',
                 subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: """
                     Hello,
@@ -52,7 +52,7 @@ pipeline {
 
         failure {
             emailext(
-                to: 'pournaminambiar2004@gmail.com',
+                to: 'pournamikk778@gmail.com',
                 subject: "FAILED: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 body: """
                     Hello,
